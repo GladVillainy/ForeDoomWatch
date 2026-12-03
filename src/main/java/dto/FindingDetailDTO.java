@@ -12,5 +12,6 @@ public record FindingDetailDTO(
         Double cvssScore,
         String softwareName,
         String version,
-        String hostName
+        String hostName,
+        String severity
 ) { }

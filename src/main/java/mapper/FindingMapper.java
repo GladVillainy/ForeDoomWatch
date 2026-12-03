@@ -53,6 +53,11 @@ public class FindingMapper implements IMapper<Finding, FindingDTO, FindingDTO> {
             cvssScore = vulnerability.getMetrics().getCvssScore();
         }
 
+        String severity = null;
+        if (vulnerability.getMetrics().getSeverity() != null) {
+            severity = vulnerability.getMetrics().getSeverity();
+        }
+
         String hostName = null;
         if (host != null) {
             hostName = host.getHostName();
@@ -66,7 +71,9 @@ public class FindingMapper implements IMapper<Finding, FindingDTO, FindingDTO> {
                 cvssScore,
                 software.getSoftwareName(),
                 software.getVersion(),
-                hostName
+                hostName,
+                severity
+
         );
         return findingDetailDTO;
     }
