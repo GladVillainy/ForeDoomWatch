@@ -14,6 +14,12 @@ public class FindingRoutes {
         this.findingController = findingController;
     }
 
+    public EndpointGroup getHostScopedRoutes() {
+        return () -> {
+            get("/", findingController::getByHost, Roles.USER);
+        };
+    }
+
     public EndpointGroup getRoutes() {
         return () -> {
             put("/{id}/status", findingController::updateStatus, Roles.USER);

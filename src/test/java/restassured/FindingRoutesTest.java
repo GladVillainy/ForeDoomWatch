@@ -95,6 +95,7 @@ public class FindingRoutesTest {
                 path("/hosts", () -> {
                     hostRoutes.getRoutes().addEndpoints();
                     path("/{hostId}/software", softwareRoutes.getHostScopedRoutes());
+                    path("/{hostId}/findings", findingRoutes.getHostScopedRoutes());
                 });
                 path("/software", softwareRoutes.getRoutes());
                 path("/findings", findingRoutes.getRoutes()); // TJEK: metodenavn
@@ -425,6 +426,30 @@ public class FindingRoutesTest {
                 .body("cveId", contains("CVE-2023-0002"));
     }
 
+    @Test
+    void getFindingsByHostReturnsOnlyThatHost() {
+        int host1 = createAHost("firewall", "U8");
+        int host2 = createAHost("webserver", "VM");
+
+        int software1 = createASoftware(host1, "opnsense", "opnsense", "23.1");
+        int software2 = createASoftware(host1, "nginx", "f5", "1.24");
+        int software3 = createASoftware(host2, "apache", "apache", "2.4");
+
+        createAFinding(software1, "CVE-2024-0001", 3.1, "LOW");
+        createAFinding(software2, "CVE-2024-0002", 9.8, "CRITICAL");
+        createAFinding(software3, "CVE-2023-0003", 5.0, "MEDIUM");
+
+        given()
+                .header("Authorization", "Bearer " + token)
+                .when()
+                .get("/hosts/{hostId}/findings", host1)
+                .then()
+                .log().all()
+                .statusCode(200)
+                .body("size()", is(2))
+                .body("hostName", everyItem(equalTo("firewall")))
+                .body("cveId", containsInAnyOrder("CVE-2024-0001", "CVE-2024-0002"));
+    }
 
 
 }

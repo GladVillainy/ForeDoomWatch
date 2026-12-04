@@ -9,6 +9,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.PersistenceException;
 import jakarta.persistence.TypedQuery;
+import org.hibernate.annotations.Type;
 import org.hibernate.annotations.processing.Find;
 
 import java.util.Comparator;
@@ -28,6 +29,29 @@ public class FindingDAO extends GenericDAO<Finding, Long> {
         super(emf, Finding.class);
     }
 
+    /**
+     * readByHost queries for all findings that belongs to the given host, based on the host id
+     * @param hostId the id of the host the findings belong to
+     * @param userId id of the logged in user who owns the host
+     * @return a list of hosts findings, empty if none exist
+     * @throws DatabaseException if the database query fails
+     */
+    public List<Finding> readByHost(Long hostId, Long userId){
+        try(EntityManager entityManager = emf.createEntityManager()){
+            String jpql ="SELECT f FROM Finding f WHERE f.software.host.user.userId = :userId" +
+                    " AND f.software.host.hostId = : hostId";
+            try {
+                TypedQuery<Finding> query = entityManager.createQuery(jpql, Finding.class);
+                query.setParameter("userId", userId);
+                query.setParameter("hostId", hostId);
+
+                return query.getResultList();
+            } catch(PersistenceException e){
+                throw new DatabaseException("readByHost DAO failed with e: ", e.getCause());
+            }
+        }
+
+    }
 
     /**
      * Makes a list with only the status that matches param status.

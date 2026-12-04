@@ -29,6 +29,29 @@ public class FindingController {
         this.userDAO = userDAO;
     }
 
+    public void getByHost(Context ctx){
+        User user = AuthUtil.getLoggedInUser(ctx, userDAO);
+        Long userId = user.getID();
+        ValidationException.requireValue(userId, "id", "User");
+
+        String hostIdURL = ctx.pathParam("hostId");
+        ValidationException.requireValue(hostIdURL, "id", "Host");
+        try{
+            Long hostId = Long.parseLong(hostIdURL);
+            try{
+                List<Finding> findingList = findingDAO.readByHost(hostId, userId);
+                List<FindingDetailDTO> findingDetailDTOList = findingMapper.toDetailDTOList(findingList);
+
+                ctx.status(HttpStatus.OK);
+                ctx.json(findingDetailDTOList);
+            } catch (DatabaseException e){
+                throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
+            }
+        } catch (NumberFormatException e) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Host ID must be a number, try again later or contact support");
+        }
+    }
+
     public void sortStatusByAscending(Context ctx){
         User user = AuthUtil.getLoggedInUser(ctx, userDAO);
 
