@@ -213,6 +213,17 @@ public class FindingRoutesTest {
         return saved.getFindingId().intValue();
     }
 
+    private void setStatus(int findingId, String status) {
+        given()
+                .header("Authorization", "Bearer " + token)
+                .contentType(ContentType.JSON)
+                .body(Map.of("status", status))
+                .when()
+                .put("/findings/{id}/status", findingId)
+                .then()
+                .statusCode(200);
+    }
+
     //Test
 
     @Test
@@ -388,4 +399,32 @@ public class FindingRoutesTest {
                 .statusCode(200)
                 .body("status", contains("RESOLVED", "OPEN"));
     }
+
+
+    @Test
+    void getFindingsByStatusReturnsOnlyMatching() {
+        int hostid = createAHost("firewall", "U8");
+        int softwareid = createASoftware(hostid, "opnsense", "opnsense", "23.1");
+        int finding1 = createAFinding(softwareid, "CVE-2024-0001", 3.1, "LOW");
+        int finding2 = createAFinding(softwareid, "CVE-2024-00030", 9.8, "CRITICAL");
+        int finding3 = createAFinding(softwareid, "CVE-2023-0002", 0, "LOW");
+
+        setStatus(finding1, "RESOLVED");
+        setStatus(finding2, "IN_PROGRESS");
+        setStatus(finding3, "OPEN");
+
+        given()
+                .header("Authorization", "Bearer " + token)
+                .queryParam("status", "OPEN")
+                .when()
+                .get("/findings")
+                .then()
+                .statusCode(200)
+                .body("size()", is(1))
+                .body("status", everyItem(equalTo("OPEN")))
+                .body("cveId", contains("CVE-2023-0002"));
+    }
+
+
+
 }

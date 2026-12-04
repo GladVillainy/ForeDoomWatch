@@ -17,7 +17,7 @@ public class FindingRoutes {
     public EndpointGroup getRoutes() {
         return () -> {
             put("/{id}/status", findingController::updateStatus, Roles.USER);
-
+            get("/", findingController::getByStatus, Roles.USER);
             get("/status/asc", findingController::sortStatusByAscending, Roles.USER);
             get("/status/desc", findingController::sortStatusByDescending, Roles.USER);
             get("/cvss/asc", findingController::sortCvssByAscending, Roles.USER);

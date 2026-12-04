@@ -9,6 +9,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.PersistenceException;
 import jakarta.persistence.TypedQuery;
+import org.hibernate.annotations.processing.Find;
 
 import java.util.Comparator;
 import java.util.List;
@@ -27,6 +28,30 @@ public class FindingDAO extends GenericDAO<Finding, Long> {
         super(emf, Finding.class);
     }
 
+
+    /**
+     * Makes a list with only the status that matches param status.
+     * @param userId the users id to verify
+     * @param status requested status
+     * @return a list of a findings where status is equal to finding.
+     * @throws DatabaseException with a message and cause.
+     */
+    public List<Finding> findByStatus(Long userId, FindingStatus status) {
+        try (EntityManager entityManager = emf.createEntityManager()) {
+            String jpql = "SELECT f FROM Finding f WHERE f.software.host.user.userId = :userId" +
+                    " AND f.status = :status";
+            try {
+                TypedQuery<Finding> query = entityManager.createQuery(jpql, Finding.class);
+                query.setParameter("status", status);
+                query.setParameter("userId", userId);
+
+                return query.getResultList();
+            } catch (PersistenceException e) {
+                // Fang PersistenceException
+                throw new DatabaseException("FindByStatus DAO failed with e: ", e.getCause());
+            }
+        }
+    }
 
     /**
      * Retrieves all findings that belong to the given user, sorted by finding status based on the enum's

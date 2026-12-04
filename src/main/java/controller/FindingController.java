@@ -1,11 +1,12 @@
 package controller;
 
 import dao.FindingDAO;
-import dk.bugelhartmann.UserDTO;
 import dto.FindingDetailDTO;
 import dto.FindingDTO;
 import entities.Finding;
 import entities.FindingStatus;
+import exceptions.ApiException;
+import exceptions.DatabaseException;
 import exceptions.ValidationException;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
@@ -97,6 +98,31 @@ public class FindingController {
         ctx.json(findingDTOS);
     }
 
+    public void getByStatus(Context ctx){
+        User user = AuthUtil.getLoggedInUser(ctx, userDAO);
+
+        Long userId = user.getID();
+        ValidationException.requireValue(userId, "id", "User");
+
+        String statusText = ctx.queryParam("status");
+        ValidationException.requireValue(statusText, "status", "Finding");
+
+        FindingStatus status;
+        try {
+            status = FindingStatus.valueOf(statusText.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "Finding status must be one of: OPEN, IN_PROGRESS, RESOLVED");
+        } try {
+            List<Finding> findingList = findingDAO.findByStatus(userId, status);
+            List<FindingDetailDTO> findingDTOS = findingMapper.toDetailDTOList(findingList);
+
+            ctx.status(HttpStatus.OK);
+            ctx.json(findingDTOS);
+        } catch (DatabaseException e) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
+        }
+    }
 
 
     private Long getLongId(Context ctx) {
