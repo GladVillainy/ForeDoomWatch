@@ -72,6 +72,7 @@ public class FindingMapper implements IMapper<Finding, FindingDTO, FindingDTO> {
                 software.getSoftwareName(),
                 software.getVersion(),
                 hostName,
+                host.getHostId(),
                 severity
 
         );
