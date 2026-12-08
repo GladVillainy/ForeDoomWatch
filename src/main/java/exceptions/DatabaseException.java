@@ -34,6 +34,11 @@ public class DatabaseException extends RuntimeException {
         logger.error("DatabaseException: {}", msg, cause);
     }
 
+    public DatabaseException( String msg){
+        super(msg);
+        logger.error("DatabaseException: {}", msg);
+    }
+
     public HttpStatus getCode(){
         return code;
     }

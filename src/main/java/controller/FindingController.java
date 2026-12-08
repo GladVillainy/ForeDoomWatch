@@ -1,10 +1,12 @@
 package controller;
 
 import dao.FindingDAO;
+import dao.HostDAO;
 import dto.FindingDetailDTO;
 import dto.FindingDTO;
 import entities.Finding;
 import entities.FindingStatus;
+import entities.Host;
 import exceptions.ApiException;
 import exceptions.DatabaseException;
 import exceptions.ValidationException;
@@ -17,60 +19,18 @@ import utils.AuthUtil;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 public class FindingController {
     private FindingMapper findingMapper;
     private FindingDAO findingDAO;
     private UserDAO userDAO;
+    private HostDAO hostDAO;
 
     public FindingController(FindingMapper findingMapper, FindingDAO findingDAO, UserDAO userDAO) {
         this.findingMapper = findingMapper;
         this.findingDAO = findingDAO;
         this.userDAO = userDAO;
-    }
-
-    public void getByHost(Context ctx){
-        User user = AuthUtil.getLoggedInUser(ctx, userDAO);
-        Long userId = user.getID();
-        ValidationException.requireValue(userId, "id", "User");
-
-        String hostIdURL = ctx.pathParam("hostId");
-        ValidationException.requireValue(hostIdURL, "id", "Host");
-        try{
-            Long hostId = Long.parseLong(hostIdURL);
-            try{
-                List<Finding> findingList = findingDAO.readByHost(hostId, userId);
-                List<FindingDetailDTO> findingDetailDTOList = findingMapper.toDetailDTOList(findingList);
-
-                ctx.status(HttpStatus.OK);
-                ctx.json(findingDetailDTOList);
-            } catch (DatabaseException e){
-                throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
-            }
-        } catch (NumberFormatException e) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Host ID must be a number, try again later or contact support");
-        }
-    }
-
-    public void sortStatusByAscending(Context ctx){
-        User user = AuthUtil.getLoggedInUser(ctx, userDAO);
-
-        List<Finding> findingList = findingDAO.sortByStatusAscending(user.getID());
-        List<FindingDetailDTO> findingDTOS = findingMapper.toDetailDTOList(findingList);
-
-        ctx.status(HttpStatus.OK);
-        ctx.json(findingDTOS);
-
-    }
-
-    public void sortStatusByDescending(Context ctx){
-        User user = AuthUtil.getLoggedInUser(ctx, userDAO);
-
-        List<Finding> findingList = findingDAO.sortByStatusDescending(user.getID());
-        List<FindingDetailDTO> findingDTOS = findingMapper.toDetailDTOList(findingList);
-
-        ctx.status(HttpStatus.OK);
-        ctx.json(findingDTOS);
     }
 
     public void updateStatus(Context ctx){
@@ -101,44 +61,67 @@ public class FindingController {
 
     }
 
-    public void sortCvssByAscending(Context ctx){
+    public void getFindings(Context ctx) {
+        //verficy
         User user = AuthUtil.getLoggedInUser(ctx, userDAO);
-
-        List<Finding> findingList = findingDAO.sortCvssAscending(user.getID());
-        List<FindingDetailDTO> findingDTOS = findingMapper.toDetailDTOList(findingList);
-
-        ctx.status(HttpStatus.OK);
-        ctx.json(findingDTOS);
-    }
-
-    public void sortCvssByDescending(Context ctx){
-        User user = AuthUtil.getLoggedInUser(ctx, userDAO);
-
-        List<Finding> findingList = findingDAO.sortCvssDescending(user.getID());
-        List<FindingDetailDTO> findingDTOS = findingMapper.toDetailDTOList(findingList);
-
-        ctx.status(HttpStatus.OK);
-        ctx.json(findingDTOS);
-    }
-
-    public void getByStatus(Context ctx){
-        User user = AuthUtil.getLoggedInUser(ctx, userDAO);
-
         Long userId = user.getID();
         ValidationException.requireValue(userId, "id", "User");
 
+        //hent param
         String statusText = ctx.queryParam("status");
-        ValidationException.requireValue(statusText, "status", "Finding");
+        String sort = ctx.queryParam("sort");
+        String order = ctx.queryParam("order");
+        String hostIdText = ctx.queryParam("hostId");
 
-        FindingStatus status;
+
+        //Status er valgfrit, tjek om null hvis ikke videre
+        FindingStatus status = null;
+        if (statusText != null) {
+            try {
+                //ToUppercase til match
+                status = FindingStatus.valueOf(statusText.toUpperCase());
+            } catch (IllegalArgumentException e) {
+                throw new ApiException(HttpStatus.BAD_REQUEST,
+                        "Finding status must be one of: OPEN, IN_PROGRESS, RESOLVED");
+            }
+        }
+
+        Long hostId = null;
+        if(hostIdText != null){
+            try {
+                hostId = Long.parseLong(hostIdText);
+            } catch (NumberFormatException e) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Something when wrong, please try again");
+            }
+            Host host = hostDAO.read(hostId);
+            ValidationException.validateOwnership(host, user);
+        }
+
+        //default sort options
+        if (sort == null) {
+            sort = "cvssScore";
+        }
+
+        if (order == null) {
+            order = "desc";
+        }
+
+        //verify value mod options
+        if (!SORT_OPTIONS.contains(sort)) {
+            throw new ValidationException(HttpStatus.BAD_REQUEST,
+                    "Sort must be one of: cvssScore, detectedAt, softwareName");
+        }
+
+        //lower case to better match
+        order = order.toLowerCase();
+        if (!order.equals("asc") && !order.equals("desc")) {
+            throw new ValidationException(HttpStatus.BAD_REQUEST, "Order must be asc or desc");
+        }
+
+        //DAO
         try {
-            status = FindingStatus.valueOf(statusText.toUpperCase());
-        } catch (IllegalArgumentException e) {
-            throw new ApiException(HttpStatus.BAD_REQUEST,
-                    "Finding status must be one of: OPEN, IN_PROGRESS, RESOLVED");
-        } try {
-            List<Finding> findingList = findingDAO.findByStatus(userId, status);
-            List<FindingDetailDTO> findingDTOS = findingMapper.toDetailDTOList(findingList);
+            List<Finding> findings = findingDAO.readFindings(userId, hostId, status, sort, order);
+            List<FindingDetailDTO> findingDTOS = findingMapper.toDetailDTOList(findings);
 
             ctx.status(HttpStatus.OK);
             ctx.json(findingDTOS);
@@ -147,6 +130,7 @@ public class FindingController {
         }
     }
 
+    private static final Set<String> SORT_OPTIONS = Set.of("cvssScore", "detectedAt", "softwareName");
 
     private Long getLongId(Context ctx) {
         return ctx.pathParamAsClass("id", Long.class).get();

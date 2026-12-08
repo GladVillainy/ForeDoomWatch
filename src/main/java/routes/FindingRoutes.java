@@ -14,20 +14,11 @@ public class FindingRoutes {
         this.findingController = findingController;
     }
 
-    public EndpointGroup getHostScopedRoutes() {
-        return () -> {
-            get("/", findingController::getByHost, Roles.USER);
-        };
-    }
-
     public EndpointGroup getRoutes() {
         return () -> {
+            get("/", findingController::getFindings, Roles.USER);
             put("/{id}/status", findingController::updateStatus, Roles.USER);
-            get("/", findingController::getByStatus, Roles.USER);
-            get("/status/asc", findingController::sortStatusByAscending, Roles.USER);
-            get("/status/desc", findingController::sortStatusByDescending, Roles.USER);
-            get("/cvss/asc", findingController::sortCvssByAscending, Roles.USER);
-            get("/cvss/desc", findingController::sortCvssByDescending, Roles.USER);
+
         };
     }
 }
