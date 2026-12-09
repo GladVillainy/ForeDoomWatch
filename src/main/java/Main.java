@@ -60,7 +60,9 @@ public class Main {
         HostController hostController = new HostController(hostDAO, hostMapper,userDAO);
         SoftwareController softwareController =
                 new SoftwareController(softwareMapper,softwareDAO, userDAO, hostDAO, service, findingMapper);
-        FindingController findingController = new FindingController(findingMapper, findingDAO, userDAO);
+
+        FindingController findingController = new FindingController(findingMapper, hostDAO, findingDAO, userDAO);
+
         VulnerabilityController vulnerabilityController =
                 new VulnerabilityController(vulnerabilityMapper, vulnerabilityDAO);
 

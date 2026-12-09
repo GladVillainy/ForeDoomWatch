@@ -29,7 +29,6 @@ public class Routes {
             path("/hosts", () -> {
                 hostRoutes.getRoutes().addEndpoints();
                 path("/{hostId}/software", softwareRoutes.getHostScopedRoutes());
-                path("/{hostId}/findings", findingRoutes.getHostScopedRoutes());   // ny
             });
 
             path("/software", softwareRoutes.getRoutes());

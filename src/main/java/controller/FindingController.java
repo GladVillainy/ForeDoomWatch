@@ -27,10 +27,11 @@ public class FindingController {
     private UserDAO userDAO;
     private HostDAO hostDAO;
 
-    public FindingController(FindingMapper findingMapper, FindingDAO findingDAO, UserDAO userDAO) {
+    public FindingController(FindingMapper findingMapper, HostDAO hostDAO, FindingDAO findingDAO, UserDAO userDAO) {
         this.findingMapper = findingMapper;
         this.findingDAO = findingDAO;
         this.userDAO = userDAO;
+        this.hostDAO = hostDAO;
     }
 
     public void updateStatus(Context ctx){
