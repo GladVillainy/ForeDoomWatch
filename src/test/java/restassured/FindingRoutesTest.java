@@ -80,7 +80,7 @@ public class FindingRoutesTest {
         SoftwareController softwareController =
                 new SoftwareController(softwareMapper, softwareDAO, userDAO, hostDAO, service, findingMapper);
         FindingController findingController =
-                new FindingController(findingMapper, findingDAO, userDAO);
+                new FindingController(findingMapper,hostDAO, findingDAO, userDAO);
 
         HostRoutes hostRoutes = new HostRoutes(hostController);
         SoftwareRoutes softwareRoutes = new SoftwareRoutes(softwareController);
@@ -95,10 +95,9 @@ public class FindingRoutesTest {
                 path("/hosts", () -> {
                     hostRoutes.getRoutes().addEndpoints();
                     path("/{hostId}/software", softwareRoutes.getHostScopedRoutes());
-                    path("/{hostId}/findings", findingRoutes.getHostScopedRoutes());
                 });
                 path("/software", softwareRoutes.getRoutes());
-                path("/findings", findingRoutes.getRoutes()); // TJEK: metodenavn
+                path("/findings", findingRoutes.getRoutes());
             });
         });
 
@@ -227,50 +226,81 @@ public class FindingRoutesTest {
 
     //Test
 
+    //PUT status
+
     @Test
     void updateFindingStatus() {
         int hostid = createAHost("firewall", "U8");
         int softwareid = createASoftware(hostid, "opnsense", "opnsense", "23.1");
-        int findingid = createAFinding(softwareid, "CVE-2024-0001", 9.8, "CRITICAL");
+        int finding1 = createAFinding(softwareid, "CVE-2024-0001", 9.8, "CRITICAL");
+        int finding2 = createAFinding(softwareid, "CVE-2024-0002", 3.1, "LOW");
+        int finding3 = createAFinding(softwareid, "CVE-2024-0003", 5.0, "MEDIUM");
 
-        //update
+        //update, kun finding2
         given()
                 .header("Authorization", "Bearer " + token)
                 .contentType(ContentType.JSON)
                 .body(Map.of("status", "IN_PROGRESS"))
                 .when()
-                .put("/findings/{id}/status", findingid)
+                .put("/findings/{id}/status", finding2)
                 .then()
                 .statusCode(200)
                 .body("status", equalTo("IN_PROGRESS"))
                 .body("resolvedAt", nullValue());
 
-        //fetch for tjek
+        //fetch for tjek, kun finding2 er IN_PROGRESS
         given()
                 .header("Authorization", "Bearer " + token)
+                .queryParam("status", "IN_PROGRESS")
                 .when()
-                .get("/findings/status/asc")
+                .get("/findings")
                 .then()
                 .statusCode(200)
-                .body("status", hasItem("IN_PROGRESS"));
+                .body("size()", is(1))
+                .body("findingId", contains(finding2));
+
+        //de to andre er stadig OPEN
+        given()
+                .header("Authorization", "Bearer " + token)
+                .queryParam("status", "OPEN")
+                .when()
+                .get("/findings")
+                .then()
+                .statusCode(200)
+                .body("size()", is(2))
+                .body("findingId", containsInAnyOrder(finding1, finding3));
     }
 
     @Test
     void updateFindingStatusToResolved() {
         int hostid = createAHost("firewall", "U8");
         int softwareid = createASoftware(hostid, "opnsense", "opnsense", "23.1");
-        int findingid = createAFinding(softwareid, "CVE-2024-0001", 9.8, "CRITICAL");
+        int finding1 = createAFinding(softwareid, "CVE-2024-0001", 9.8, "CRITICAL");
+        int finding2 = createAFinding(softwareid, "CVE-2024-0002", 3.1, "LOW");
+        int finding3 = createAFinding(softwareid, "CVE-2024-0003", 5.0, "MEDIUM");
 
+        //update til resolved, resolvedAt skal sættes
         given()
                 .header("Authorization", "Bearer " + token)
                 .contentType(ContentType.JSON)
                 .body(Map.of("status", "RESOLVED"))
                 .when()
-                .put("/findings/{id}/status", findingid)
+                .put("/findings/{id}/status", finding2)
                 .then()
                 .statusCode(200)
                 .body("status", equalTo("RESOLVED"))
                 .body("resolvedAt", notNullValue());
+
+        //fetch for tjek, kun finding2 er RESOLVED
+        given()
+                .header("Authorization", "Bearer " + token)
+                .queryParam("status", "RESOLVED")
+                .when()
+                .get("/findings")
+                .then()
+                .statusCode(200)
+                .body("size()", is(1))
+                .body("findingId", contains(finding2));
     }
 
     @Test
@@ -279,6 +309,7 @@ public class FindingRoutesTest {
         int softwareid = createASoftware(hostid, "opnsense", "opnsense", "23.1");
         int findingid = createAFinding(softwareid, "CVE-2024-0001", 9.8, "CRITICAL");
 
+        //tom body, status mangler
         given()
                 .header("Authorization", "Bearer " + token)
                 .contentType(ContentType.JSON)
@@ -289,9 +320,9 @@ public class FindingRoutesTest {
                 .statusCode(400);
     }
 
-
     @Test
     void updateStatusOnFindingThatDoesNotExist() {
+        //id findes ikke
         given()
                 .header("Authorization", "Bearer " + token)
                 .contentType(ContentType.JSON)
@@ -308,6 +339,7 @@ public class FindingRoutesTest {
         int softwareid = createASoftware(hostid, "opnsense", "opnsense", "23.1");
         int findingid = createAFinding(softwareid, "CVE-2024-0001", 9.8, "CRITICAL");
 
+        //ingen token
         given()
                 .contentType(ContentType.JSON)
                 .body(Map.of("status", "IN_PROGRESS"))
@@ -317,103 +349,138 @@ public class FindingRoutesTest {
                 .statusCode(401);
     }
 
-    //cvss
-    @Test
-    void getFindingsSortedByCvssDescending() {
-        int hostid = createAHost("firewall", "U8");
-        int softwareid = createASoftware(hostid, "opnsense", "opnsense", "23.1");
-        createAFinding(softwareid, "CVE-2024-0001", 3.1, "LOW");
-        createAFinding(softwareid, "CVE-2024-0002", 9.8, "CRITICAL");
+    //GET findings
 
+    @Test
+    void getFindingsDefaultSortIsCvssDescending() {
+        int hostId = createAHost("firewall", "U8");
+        int softwareId = createASoftware(hostId, "opnsense", "opnsense", "23.1");
+        createAFinding(softwareId, "CVE-2024-0001", 3.1, "LOW");
+        createAFinding(softwareId, "CVE-2024-0002", 9.8, "CRITICAL");
+        createAFinding(softwareId, "CVE-2024-0003", 5.0, "MEDIUM");
+
+        //ingen params, default er cvssScore desc
         given()
                 .header("Authorization", "Bearer " + token)
                 .when()
-                .get("/findings/cvss/desc")
+                .get("/findings")
                 .then()
                 .statusCode(200)
-                .body("cvssScore", contains(9.8f, 3.1f));
+                .body("cvssScore", contains(9.8f, 5.0f, 3.1f));
     }
 
     @Test
-    void getFindingsSortedByCvssAscending() {
-        int hostid = createAHost("firewall", "U8");
-        int softwareid = createASoftware(hostid, "opnsense", "opnsense", "23.1");
-        createAFinding(softwareid, "CVE-2024-0001", 3.1, "LOW");
-        createAFinding(softwareid, "CVE-2024-0002", 9.8, "CRITICAL");
+    void getFindingsSortedByCvss() {
+        int hostId = createAHost("firewall", "U8");
+        int softwareId = createASoftware(hostId, "opnsense", "opnsense", "23.1");
+        createAFinding(softwareId, "CVE-2024-0001", 5.0, "MEDIUM");
+        createAFinding(softwareId, "CVE-2024-0002", 9.8, "CRITICAL");
+        createAFinding(softwareId, "CVE-2024-0003", 3.1, "LOW");
 
+        //asc, lowest first
         given()
                 .header("Authorization", "Bearer " + token)
+                .queryParam("sort", "cvssScore")
+                .queryParam("order", "asc")
                 .when()
-                .get("/findings/cvss/asc")
+                .get("/findings")
                 .then()
                 .statusCode(200)
-                .body("cvssScore", contains(3.1f, 9.8f));
-    }
+                .body("cvssScore", contains(3.1f, 5.0f, 9.8f));
 
-    //status
-    @Test
-    void getFindingsSortedByStatusAscending() {
-        int hostid = createAHost("firewall", "U8");
-        int softwareid = createASoftware(hostid, "opnsense", "opnsense", "23.1");
-        int finding1 = createAFinding(softwareid, "CVE-2024-0001", 3.1, "LOW");
-        int finding2 = createAFinding(softwareid, "CVE-2024-0002", 9.8, "CRITICAL");
-
+        //desc, highest first
         given()
                 .header("Authorization", "Bearer " + token)
-                .contentType(ContentType.JSON)
-                .body(Map.of("status", "RESOLVED"))
+                .queryParam("sort", "cvssScore")
+                .queryParam("order", "desc")
                 .when()
-                .put("/findings/{id}/status", finding1)
-                .then()
-                .statusCode(200);
-
-        given()
-                .header("Authorization", "Bearer " + token)
-                .when()
-                .get("/findings/status/asc")
+                .get("/findings")
                 .then()
                 .statusCode(200)
-                .body("status", contains("OPEN", "RESOLVED"));
+                .body("cvssScore", contains(9.8f, 5.0f, 3.1f));
     }
 
     @Test
-    void getFindingsSortedByStatusDescending() {
-        int hostid = createAHost("firewall", "U8");
-        int softwareid = createASoftware(hostid, "opnsense", "opnsense", "23.1");
-        int finding1 = createAFinding(softwareid, "CVE-2024-0001", 3.1, "LOW");
-        int finding2 = createAFinding(softwareid, "CVE-2024-0002", 9.8, "CRITICAL");
+    void getFindingsSortedBySoftwareName() {
+        int hostId = createAHost("firewall", "U8");
+        int nginx = createASoftware(hostId, "nginx", "f5", "1.24");
+        int apache = createASoftware(hostId, "apache", "apache", "2.4");
+        int opnsense = createASoftware(hostId, "opnsense", "opnsense", "23.1");
+        createAFinding(nginx, "CVE-2024-0001", 3.1, "LOW");
+        createAFinding(apache, "CVE-2024-0002", 9.8, "CRITICAL");
+        createAFinding(opnsense, "CVE-2024-0003", 5.0, "MEDIUM");
 
+        //asc, a-z
         given()
                 .header("Authorization", "Bearer " + token)
-                .contentType(ContentType.JSON)
-                .body(Map.of("status", "RESOLVED"))
+                .queryParam("sort", "softwareName")
+                .queryParam("order", "asc")
                 .when()
-                .put("/findings/{id}/status", finding1)
-                .then()
-                .statusCode(200);
-
-        given()
-                .header("Authorization", "Bearer " + token)
-                .when()
-                .get("/findings/status/desc")
+                .get("/findings")
                 .then()
                 .statusCode(200)
-                .body("status", contains("RESOLVED", "OPEN"));
+                .body("softwareName", contains("apache", "nginx", "opnsense"));
+
+        //desc, z-a
+        given()
+                .header("Authorization", "Bearer " + token)
+                .queryParam("sort", "softwareName")
+                .queryParam("order", "desc")
+                .when()
+                .get("/findings")
+                .then()
+                .statusCode(200)
+                .body("softwareName", contains("opnsense", "nginx", "apache"));
     }
 
+    @Test
+    void getFindingsSortedByDetectedAt() {
+        int hostId = createAHost("firewall", "U8");
+        int softwareId = createASoftware(hostId, "opnsense", "opnsense", "23.1");
+
+        createAFinding(softwareId, "CVE-2024-0001", 9.8, "CRITICAL");
+        createAFinding(softwareId, "CVE-2024-0002", 3.1, "LOW");
+        createAFinding(softwareId, "CVE-2024-0003", 5.1, "MEDIUM");
+
+        //asc, oldest first
+        given()
+                .header("Authorization", "Bearer " + token)
+                .queryParam("sort", "detectedAt")
+                .queryParam("order", "asc")
+                .when()
+                .get("/findings")
+                .then()
+                .statusCode(200)
+                .body("cveId", contains("CVE-2024-0001", "CVE-2024-0002", "CVE-2024-0003"));
+
+        //desc, newest first
+        given()
+                .header("Authorization", "Bearer " + token)
+                .queryParam("sort", "detectedAt")
+                .queryParam("order", "desc")
+                .when()
+                .get("/findings")
+                .then()
+                .statusCode(200)
+                .body("cveId", contains("CVE-2024-0003", "CVE-2024-0002", "CVE-2024-0001"));
+    }
 
     @Test
     void getFindingsByStatusReturnsOnlyMatching() {
         int hostid = createAHost("firewall", "U8");
         int softwareid = createASoftware(hostid, "opnsense", "opnsense", "23.1");
         int finding1 = createAFinding(softwareid, "CVE-2024-0001", 3.1, "LOW");
-        int finding2 = createAFinding(softwareid, "CVE-2024-00030", 9.8, "CRITICAL");
-        int finding3 = createAFinding(softwareid, "CVE-2023-0002", 0, "LOW");
+        int finding2 = createAFinding(softwareid, "CVE-2024-0002", 9.8, "CRITICAL");
+        int finding3 = createAFinding(softwareid, "CVE-2024-0003", 5.0, "MEDIUM");
+        int finding4 = createAFinding(softwareid, "CVE-2024-0004", 7.5, "HIGH");
+        int finding5 = createAFinding(softwareid, "CVE-2024-0005", 2.0, "LOW");
 
         setStatus(finding1, "RESOLVED");
         setStatus(finding2, "IN_PROGRESS");
-        setStatus(finding3, "OPEN");
+        setStatus(finding3, "IN_PROGRESS");
+        //finding4 og finding5 er stadig OPEN
 
+        //kun OPEN skal med
         given()
                 .header("Authorization", "Bearer " + token)
                 .queryParam("status", "OPEN")
@@ -421,9 +488,45 @@ public class FindingRoutesTest {
                 .get("/findings")
                 .then()
                 .statusCode(200)
-                .body("size()", is(1))
+                .body("size()", is(2))
                 .body("status", everyItem(equalTo("OPEN")))
-                .body("cveId", contains("CVE-2023-0002"));
+                .body("cveId", containsInAnyOrder("CVE-2024-0004", "CVE-2024-0005"));
+
+        //kun IN_PROGRESS skal med
+        given()
+                .header("Authorization", "Bearer " + token)
+                .queryParam("status", "IN_PROGRESS")
+                .when()
+                .get("/findings")
+                .then()
+                .statusCode(200)
+                .body("size()", is(2))
+                .body("status", everyItem(equalTo("IN_PROGRESS")))
+                .body("cveId", containsInAnyOrder("CVE-2024-0002", "CVE-2024-0003"));
+    }
+
+    @Test
+    void getFindingsFilteredByStatusAndSorted() {
+        int hostId = createAHost("firewall", "U8");
+        int softwareId = createASoftware(hostId, "opnsense", "opnsense", "23.1");
+        createAFinding(softwareId, "CVE-2024-0001", 9.8, "CRITICAL");
+        int resolved = createAFinding(softwareId, "CVE-2024-0002", 7.5, "HIGH");
+        createAFinding(softwareId, "CVE-2024-0003", 3.1, "LOW");
+        createAFinding(softwareId, "CVE-2024-0004", 5.0, "MEDIUM");
+
+        setStatus(resolved, "RESOLVED");
+
+        //kun OPEN, lowest first, resolved skal ikke med
+        given()
+                .header("Authorization", "Bearer " + token)
+                .queryParam("status", "OPEN")
+                .queryParam("sort", "cvssScore")
+                .queryParam("order", "asc")
+                .when()
+                .get("/findings")
+                .then()
+                .statusCode(200)
+                .body("cveId", contains("CVE-2024-0003", "CVE-2024-0004", "CVE-2024-0001"));
     }
 
     @Test
@@ -436,20 +539,124 @@ public class FindingRoutesTest {
         int software3 = createASoftware(host2, "apache", "apache", "2.4");
 
         createAFinding(software1, "CVE-2024-0001", 3.1, "LOW");
-        createAFinding(software2, "CVE-2024-0002", 9.8, "CRITICAL");
-        createAFinding(software3, "CVE-2023-0003", 5.0, "MEDIUM");
+        createAFinding(software1, "CVE-2024-0002", 6.5, "MEDIUM");
+        createAFinding(software2, "CVE-2024-0003", 9.8, "CRITICAL");
+        createAFinding(software3, "CVE-2023-0004", 5.0, "MEDIUM");
+        createAFinding(software3, "CVE-2023-0005", 7.5, "HIGH");
 
+        //kun findings fra host1
         given()
                 .header("Authorization", "Bearer " + token)
+                .queryParam("hostId", host1)
                 .when()
-                .get("/hosts/{hostId}/findings", host1)
+                .get("/findings")
                 .then()
-                .log().all()
+                .statusCode(200)
+                .body("size()", is(3))
+                .body("hostName", everyItem(equalTo("firewall")))
+                .body("cveId", containsInAnyOrder("CVE-2024-0001", "CVE-2024-0002", "CVE-2024-0003"));
+
+        //kun findings fra host2
+        given()
+                .header("Authorization", "Bearer " + token)
+                .queryParam("hostId", host2)
+                .when()
+                .get("/findings")
+                .then()
                 .statusCode(200)
                 .body("size()", is(2))
-                .body("hostName", everyItem(equalTo("firewall")))
-                .body("cveId", containsInAnyOrder("CVE-2024-0001", "CVE-2024-0002"));
+                .body("hostName", everyItem(equalTo("webserver")))
+                .body("cveId", containsInAnyOrder("CVE-2023-0004", "CVE-2023-0005"));
     }
 
+    @Test
+    void getFindingsByHostFilteredByStatusAndSorted() {
+        int host1 = createAHost("firewall", "U8");
+        int host2 = createAHost("webserver", "VM");
+        int software1 = createASoftware(host1, "opnsense", "opnsense", "23.1");
+        int software2 = createASoftware(host2, "apache", "apache", "2.4");
+
+        createAFinding(software1, "CVE-2024-0001", 5.0, "MEDIUM");
+        createAFinding(software1, "CVE-2024-0002", 9.8, "CRITICAL");
+        createAFinding(software1, "CVE-2024-0003", 1.5, "LOW");
+        int resolved = createAFinding(software1, "CVE-2024-0004", 3.1, "LOW");
+        createAFinding(software2, "CVE-2024-0005", 7.0, "HIGH");
+
+        setStatus(resolved, "RESOLVED");
+
+        //kun host1, kun OPEN, highest first
+        given()
+                .header("Authorization", "Bearer " + token)
+                .queryParam("hostId", host1)
+                .queryParam("status", "OPEN")
+                .queryParam("sort", "cvssScore")
+                .queryParam("order", "desc")
+                .when()
+                .get("/findings")
+                .then()
+                .statusCode(200)
+                .body("cveId", contains("CVE-2024-0002", "CVE-2024-0001", "CVE-2024-0003"));
+    }
+
+    @Test
+    void getFindingsByHostThatDoesNotExistReturns404() {
+        //host findes ikke
+        given()
+                .header("Authorization", "Bearer " + token)
+                .queryParam("hostId", 9999)
+                .when()
+                .get("/findings")
+                .then()
+                .statusCode(404);
+    }
+
+    @Test
+    void getFindingsWithInvalidParametersReturns400() {
+        //invalid sort
+        given()
+                .header("Authorization", "Bearer " + token)
+                .queryParam("sort", "xxx")
+                .when()
+                .get("/findings")
+                .then()
+                .statusCode(400);
+
+        //invalid order
+        given()
+                .header("Authorization", "Bearer " + token)
+                .queryParam("order", "up")
+                .when()
+                .get("/findings")
+                .then()
+                .statusCode(400);
+
+        //invalid status
+        given()
+                .header("Authorization", "Bearer " + token)
+                .queryParam("status", "xxx")
+                .when()
+                .get("/findings")
+                .then()
+                .statusCode(400);
+
+        //hostId er ikke et tal
+        given()
+                .header("Authorization", "Bearer " + token)
+                .queryParam("hostId", "abc")
+                .when()
+                .get("/findings")
+                .then()
+                .statusCode(400);
+    }
+
+    @Test
+    void getFindingsWithoutTokenReturns401() {
+        //ingen token
+        given()
+                .when()
+                .get("/findings")
+                .then()
+                .statusCode(401);
+    }
 
 }
