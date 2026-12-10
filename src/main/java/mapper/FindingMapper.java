@@ -54,7 +54,7 @@ public class FindingMapper implements IMapper<Finding, FindingDTO, FindingDTO> {
         }
 
         String severity = null;
-        if (vulnerability.getMetrics().getSeverity() != null) {
+        if (vulnerability.getMetrics() != null) {
             severity = vulnerability.getMetrics().getSeverity();
         }
 

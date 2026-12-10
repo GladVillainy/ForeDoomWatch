@@ -21,7 +21,7 @@ import java.util.Map;
  * FindingDAO extends {@link GenericDAO}, therefore inherits the same CRUD (Create, Read, Update, Delete)
  * methods from {@link GenericDAO}.
  * The DAO contains custom methods for reading a user's findings, optionally filtered by status or host
- * and sorted by CVSS score, detection date or software name: {@link #readFindings(Long, Long, FindingStatus, String, String)},
+ * and sorted by CVSS score, detection date or software name: {@link #readFindings(Long, Long, Long, FindingStatus, String, String)},
  * and {@link #doesItExist(Long, String)} to check for duplicates.
  */
 public class FindingDAO extends GenericDAO<Finding, Long> {
@@ -70,12 +70,16 @@ public class FindingDAO extends GenericDAO<Finding, Long> {
      * @return a list of findings sorted by the given field and order, empty if none match
      * @throws DatabaseException if the database query fails (status code 500)
      */
-    public List<Finding> readFindings(Long userId, Long hostId, FindingStatus status, String sort, String order) {
+    public List<Finding> readFindings(Long userId, Long hostId, Long softwareId, FindingStatus status, String sort, String order) {
         try (EntityManager entityManager = emf.createEntityManager()) {
             String jpql = "SELECT f FROM Finding f WHERE f.software.host.user.userId = :userId";
 
             if (status != null) {
                 jpql += " AND f.status = :status";
+            }
+
+            if(softwareId != null){
+                jpql += " AND f.software.softwareId = :softwareId";
             }
 
             if(hostId != null){
@@ -91,6 +95,11 @@ public class FindingDAO extends GenericDAO<Finding, Long> {
                 if (status != null) {
                     query.setParameter("status", status);
                 }
+
+                if(softwareId != null){
+                    query.setParameter("softwareId", softwareId);
+                }
+
                 if(hostId != null){
                     query.setParameter("hostId", hostId);
                 }

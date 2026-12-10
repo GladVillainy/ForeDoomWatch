@@ -73,6 +73,7 @@ public class FindingController {
         String sort = ctx.queryParam("sort");
         String order = ctx.queryParam("order");
         String hostIdText = ctx.queryParam("hostId");
+        String softwareIdText = ctx.queryParam("softwareId");
 
 
         //Status er valgfrit, tjek om null hvis ikke videre
@@ -92,7 +93,18 @@ public class FindingController {
             try {
                 hostId = Long.parseLong(hostIdText);
             } catch (NumberFormatException e) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "Something when wrong, please try again");
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Something went wrong with the host id, please try again");
+            }
+            Host host = hostDAO.read(hostId);
+            ValidationException.validateOwnership(host, user);
+        }
+
+        Long softwareId = null;
+        if(softwareIdText != null){
+            try {
+                softwareId = Long.parseLong(softwareIdText);
+            } catch (NumberFormatException e) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Something went wrong with the software id, please try again");
             }
             Host host = hostDAO.read(hostId);
             ValidationException.validateOwnership(host, user);
@@ -121,7 +133,7 @@ public class FindingController {
 
         //DAO
         try {
-            List<Finding> findings = findingDAO.readFindings(userId, hostId, status, sort, order);
+            List<Finding> findings = findingDAO.readFindings(userId, hostId, softwareId, status, sort, order);
             List<FindingDetailDTO> findingDTOS = findingMapper.toDetailDTOList(findings);
 
             ctx.status(HttpStatus.OK);
