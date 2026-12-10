@@ -14,5 +14,6 @@ public record FindingDetailDTO(
         String version,
         String hostName,
         Long hostId,
-        String severity
-      ) { }
+        String severity,
+        Long softwareId
+        ) { }
