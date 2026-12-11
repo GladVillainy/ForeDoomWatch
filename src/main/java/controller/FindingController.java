@@ -2,11 +2,13 @@ package controller;
 
 import dao.FindingDAO;
 import dao.HostDAO;
+import dao.SoftwareDAO;
 import dto.FindingDetailDTO;
 import dto.FindingDTO;
 import entities.Finding;
 import entities.FindingStatus;
 import entities.Host;
+import entities.Software;
 import exceptions.ApiException;
 import exceptions.DatabaseException;
 import exceptions.ValidationException;
@@ -26,12 +28,15 @@ public class FindingController {
     private FindingDAO findingDAO;
     private UserDAO userDAO;
     private HostDAO hostDAO;
+    private SoftwareDAO softwareDAO;
 
-    public FindingController(FindingMapper findingMapper, HostDAO hostDAO, FindingDAO findingDAO, UserDAO userDAO) {
+    public FindingController(FindingMapper findingMapper,SoftwareDAO softwareDAO, HostDAO hostDAO, FindingDAO findingDAO, UserDAO userDAO) {
         this.findingMapper = findingMapper;
         this.findingDAO = findingDAO;
         this.userDAO = userDAO;
         this.hostDAO = hostDAO;
+        this.softwareDAO = softwareDAO;
+
     }
 
     public void updateStatus(Context ctx){
@@ -106,8 +111,8 @@ public class FindingController {
             } catch (NumberFormatException e) {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "Something went wrong with the software id, please try again");
             }
-            Host host = hostDAO.read(hostId);
-            ValidationException.validateOwnership(host, user);
+            Software software = softwareDAO.read(softwareId);
+            ValidationException.validateOwnership(software, user);
         }
 
         //default sort options
