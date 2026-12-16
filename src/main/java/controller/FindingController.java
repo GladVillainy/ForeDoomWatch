@@ -39,35 +39,58 @@ public class FindingController {
 
     }
 
-    public void updateStatus(Context ctx){
-        //få info
-        Long id = getLongId(ctx);
-        Finding finding = findingDAO.read(id);
+    public void getById(Context ctx){
+        Long findingId = getLongId(ctx);
+        User user = AuthUtil.getLoggedInUser(ctx, userDAO);
+        try {
+            Finding finding = findingDAO.read(findingId);
+            FindingDTO findingDTO = findingMapper.toDTO(finding);
 
-        ValidationException.validateOwnership(finding.getSoftware(), AuthUtil.getLoggedInUser(ctx, userDAO));
-        FindingDTO findingDTO = ctx.bodyAsClass(FindingDTO.class);
+            ValidationException.validateOwnership(finding.getSoftware(), user);
+            ValidationException.validateOwnership(finding.getSoftware().getHost(), user);
+
+            ctx.status(HttpStatus.OK);
+            ctx.json(findingDTO);
 
 
-        ValidationException.requireValue(findingDTO.status(), "status", "Finding");
-
-        finding.setStatus(findingDTO.status());
-        finding.setUpdatedAt(LocalDateTime.now());
-
-        if (findingDTO.status() == FindingStatus.RESOLVED) {
-            finding.setResolvedAt(LocalDateTime.now());
-        } else {
-            finding.setResolvedAt(null);
+        } catch (DatabaseException e){
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
         }
-
-        Finding updatedFinding = findingDAO.update(finding);
-        FindingDTO findingDTOUpdated = findingMapper.toDTO(updatedFinding);
-
-        ctx.status(HttpStatus.OK);
-        ctx.json(findingDTOUpdated);
-
     }
 
-    public void getFindings(Context ctx) {
+    public void updateStatus(Context ctx) {
+        //få info
+        Long findingId = getLongId(ctx);
+        try {
+            Finding finding = findingDAO.read(findingId);
+
+            ValidationException.validateOwnership(finding.getSoftware(), AuthUtil.getLoggedInUser(ctx, userDAO));
+            FindingDTO findingDTO = ctx.bodyAsClass(FindingDTO.class);
+
+
+            ValidationException.requireValue(findingDTO.status(), "status", "Finding");
+
+            finding.setStatus(findingDTO.status());
+            finding.setUpdatedAt(LocalDateTime.now());
+
+            if (findingDTO.status() == FindingStatus.RESOLVED) {
+                finding.setResolvedAt(LocalDateTime.now());
+            } else {
+                finding.setResolvedAt(null);
+            }
+
+            Finding updatedFinding = findingDAO.update(finding);
+            FindingDTO findingDTOUpdated = findingMapper.toDTO(updatedFinding);
+
+            ctx.status(HttpStatus.OK);
+            ctx.json(findingDTOUpdated);
+
+        } catch (DatabaseException e){
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
+        }
+    }
+
+    public void getAll(Context ctx) {
         //verficy
         User user = AuthUtil.getLoggedInUser(ctx, userDAO);
         Long userId = user.getID();
@@ -98,7 +121,7 @@ public class FindingController {
             try {
                 hostId = Long.parseLong(hostIdText);
             } catch (NumberFormatException e) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "Something went wrong with the host id, please try again");
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Something went wrong with the host id, please try again:" + e);
             }
             Host host = hostDAO.read(hostId);
             ValidationException.validateOwnership(host, user);
@@ -109,7 +132,7 @@ public class FindingController {
             try {
                 softwareId = Long.parseLong(softwareIdText);
             } catch (NumberFormatException e) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "Something went wrong with the software id, please try again");
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Something went wrong with the software id, please try again:" + e);
             }
             Software software = softwareDAO.read(softwareId);
             ValidationException.validateOwnership(software, user);

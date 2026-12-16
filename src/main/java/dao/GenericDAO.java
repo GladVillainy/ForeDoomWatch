@@ -3,6 +3,7 @@ package dao;
 
 import entities.IEntity;
 import exceptions.ApiException;
+import exceptions.DatabaseException;
 import jakarta.persistence.*;
 import io.javalin.http.HttpStatus;
 
@@ -108,18 +109,12 @@ public class GenericDAO<T extends IEntity, ID> {
      * @throws ApiException if a connection to the database could not be established (HTTP status code 500)
      */
     public T read(ID id) {
-        if (id == null) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, entityClass.getSimpleName() + " id is required");
-        }
         try (EntityManager entityManager = emf.createEntityManager()) {
             //Find entity
             T t = entityManager.find(entityClass, id);
-            if (t != null) {
-                return t;
-            }
-            throw new ApiException(HttpStatus.NOT_FOUND, entityClass.getSimpleName() + " could not be found");
+            return t;
         } catch (PersistenceException e) {
-            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to fetch with error message: " + e.getMessage());
+            throw new DatabaseException("Read throw an error: ", e);
         }
     }
 

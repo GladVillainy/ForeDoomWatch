@@ -136,7 +136,6 @@ public class FindingDAO extends GenericDAO<Finding, Long> {
         }
     }
 
-
     /**
      * Translates the sort names accepted by the endpoint to the matching JPQL field.
      * Only values from this map are added to the query, so user input is never

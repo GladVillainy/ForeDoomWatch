@@ -16,7 +16,8 @@ public class FindingRoutes {
 
     public EndpointGroup getRoutes() {
         return () -> {
-            get("/", findingController::getFindings, Roles.USER);
+            get("/", findingController::getAll, Roles.USER);
+            get("/{id}", findingController::getById, Roles.USER);
             put("/{id}/status", findingController::updateStatus, Roles.USER);
 
         };
