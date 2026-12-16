@@ -59,7 +59,7 @@ public class Main {
         //Controllere
         HostController hostController = new HostController(hostDAO, hostMapper,userDAO);
         SoftwareController softwareController =
-                new SoftwareController(softwareMapper,softwareDAO, userDAO, hostDAO, service, findingMapper);
+                new SoftwareController(softwareMapper,findingDAO,softwareDAO, userDAO, hostDAO, service, findingMapper);
 
         FindingController findingController = new FindingController(findingMapper, softwareDAO, hostDAO, findingDAO, userDAO);
 

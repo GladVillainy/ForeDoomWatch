@@ -73,7 +73,7 @@ public class SoftwareRoutesTest {
         //Controllere og routes
         HostController hostController = new HostController(hostDAO, hostMapper, userDAO);
         SoftwareController softwareController =
-                new SoftwareController(softwareMapper, softwareDAO, userDAO, hostDAO, service, findingMapper);
+                new SoftwareController(softwareMapper,findingDAO, softwareDAO, userDAO, hostDAO, service, findingMapper);
         HostRoutes hostRoutes = new HostRoutes(hostController);
         SoftwareRoutes softwareRoutes = new SoftwareRoutes(softwareController);
         SecurityRoutes securityRoutes = new SecurityRoutes();

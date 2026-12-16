@@ -78,9 +78,9 @@ public class FindingRoutesTest {
         //Controllere og routes
         HostController hostController = new HostController(hostDAO, hostMapper, userDAO);
         SoftwareController softwareController =
-                new SoftwareController(softwareMapper, softwareDAO, userDAO, hostDAO, service, findingMapper);
+                new SoftwareController(softwareMapper,findingDAO, softwareDAO, userDAO, hostDAO, service, findingMapper);
         FindingController findingController =
-                new FindingController(findingMapper,hostDAO, findingDAO, userDAO);
+                new FindingController(findingMapper, softwareDAO,hostDAO, findingDAO, userDAO);
 
         HostRoutes hostRoutes = new HostRoutes(hostController);
         SoftwareRoutes softwareRoutes = new SoftwareRoutes(softwareController);
