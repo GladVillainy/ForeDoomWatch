@@ -104,9 +104,7 @@ public class GenericDAO<T extends IEntity, ID> {
      *
      * @param id the ID of the entity to find
      * @return the entity of type T if found
-     * @throws ApiException if id is null (HTTP status code 400)
-     * @throws ApiException if no entity of type T is found with the given ID (HTTP status code 404)
-     * @throws ApiException if a connection to the database could not be established (HTTP status code 500)
+     * @throws DatabaseException if an persistence exception occurs
      */
     public T read(ID id) {
         try (EntityManager entityManager = emf.createEntityManager()) {
