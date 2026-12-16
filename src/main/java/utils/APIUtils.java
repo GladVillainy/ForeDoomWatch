@@ -18,8 +18,9 @@ public class APIUtils {
 
     public String readAPI(String apiKey, String vendor, String product, String version) {
 
+        String commonPlatformEnumeration = "cpe:2.3:a:" + vendor + ":" + product + ":" + version + ":*:*:*:*:*:*:*";
         String url = "https://services.nvd.nist.gov/rest/json/cves/2.0"
-                + "?virtualMatchString=cpe:2.3:a:" + vendor + ":" + product + ":" + version;
+                + "?cpeName=" + commonPlatformEnumeration + "&isVulnerable";
         try {
             HttpClient client = HttpClient.newHttpClient();
 
