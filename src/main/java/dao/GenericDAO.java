@@ -112,7 +112,7 @@ public class GenericDAO<T extends IEntity, ID> {
         try (EntityManager entityManager = emf.createEntityManager()) {
             //Find entity
             T t = entityManager.find(entityClass, id);
-            return t;
+           return t;
         } catch (PersistenceException e) {
             throw new DatabaseException("Read throw an error: ", e);
         }

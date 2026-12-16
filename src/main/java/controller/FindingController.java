@@ -41,9 +41,13 @@ public class FindingController {
 
     public void getById(Context ctx){
         Long findingId = getLongId(ctx);
+        ValidationException.requireValue(findingId, "id", "Finding");
         User user = AuthUtil.getLoggedInUser(ctx, userDAO);
         try {
             Finding finding = findingDAO.read(findingId);
+            if (finding == null) {
+                throw new ApiException(HttpStatus.NOT_FOUND, "Finding could not be found");
+            }
             FindingDTO findingDTO = findingMapper.toDTO(finding);
 
             ValidationException.validateOwnership(finding.getSoftware(), user);
@@ -61,8 +65,12 @@ public class FindingController {
     public void updateStatus(Context ctx) {
         //få info
         Long findingId = getLongId(ctx);
+        ValidationException.requireValue(findingId, "id", "Finding");
         try {
             Finding finding = findingDAO.read(findingId);
+            if (finding == null) {
+                throw new ApiException(HttpStatus.NOT_FOUND, "Finding could not be found");
+            }
 
             ValidationException.validateOwnership(finding.getSoftware(), AuthUtil.getLoggedInUser(ctx, userDAO));
             FindingDTO findingDTO = ctx.bodyAsClass(FindingDTO.class);
