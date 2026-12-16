@@ -3,8 +3,6 @@ package controller;
 import dao.FindingDAO;
 import dao.HostDAO;
 import dao.SoftwareDAO;
-import dk.bugelhartmann.UserDTO;
-import dto.FindingDTO;
 import dto.FindingDetailDTO;
 import dto.SoftwareDTO;
 import entities.Finding;
@@ -19,6 +17,8 @@ import security.dao.UserDAO;
 import security.entities.User;
 import utils.AuthUtil;
 import utils.Service;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.Map;
@@ -42,6 +42,8 @@ public class SoftwareController implements IController {
         this.findingMapper = findingMapper;
         this.findingDAO = findingDAO;
     }
+
+    private static final Logger logger = LoggerFactory.getLogger(SoftwareController.class);
 
     @Override
     public void getAll(Context ctx) {
@@ -82,6 +84,13 @@ public class SoftwareController implements IController {
         software.setHost(host);
 
         Software createdSoftware = softwareDAO.create(software);
+
+        //scan
+        try {
+            service.findVulnerabilities(createdSoftware.getID());
+        } catch (RuntimeException e){
+            logger.warn("Scan failed for software " + createdSoftware.getID() + ", with msg: " + e.getMessage());
+        }
         SoftwareDTO createdSoftwareDTO = softwareMapper.toDTO(createdSoftware);
 
         ctx.status(HttpStatus.CREATED);
