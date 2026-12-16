@@ -1,5 +1,6 @@
 package controller;
 
+import dao.FindingDAO;
 import dao.HostDAO;
 import dao.SoftwareDAO;
 import dk.bugelhartmann.UserDTO;
@@ -29,8 +30,9 @@ public class SoftwareController implements IController {
     private HostDAO hostDAO;
     private Service service;
     private FindingMapper findingMapper;
+    private FindingDAO findingDAO;
 
-    public SoftwareController(SoftwareMapper softwareMapper, SoftwareDAO softwareDAO, UserDAO userDAO,
+    public SoftwareController(SoftwareMapper softwareMapper,FindingDAO findingDAO, SoftwareDAO softwareDAO, UserDAO userDAO,
                               HostDAO hostDAO, Service service, FindingMapper findingMapper) {
         this.softwareMapper = softwareMapper;
         this.softwareDAO = softwareDAO;
@@ -38,6 +40,7 @@ public class SoftwareController implements IController {
         this.hostDAO = hostDAO;
         this.service = service;
         this.findingMapper = findingMapper;
+        this.findingDAO = findingDAO;
     }
 
     @Override
@@ -87,24 +90,40 @@ public class SoftwareController implements IController {
 
     @Override
     public void update(Context ctx) {
-        long id = getLongId(ctx);
+        //get param
+        long softwareId = getLongId(ctx);
+        User user = AuthUtil.getLoggedInUser(ctx, userDAO);
+        Long userId = user.getID();
+        Software software = softwareDAO.read(softwareId);
 
-        Software software = softwareDAO.read(id);
+        //verify user realtion to software
         ValidationException.validateOwnership(software, AuthUtil.getLoggedInUser(ctx, userDAO));
 
         SoftwareDTO softwareDTO = ctx.bodyAsClass(SoftwareDTO.class);
 
-        if (softwareDTO.softwareName() != null) {
+        //bliver true hvis navn, vendor eller version er ændret, for at indikere, at de findings så ikke passer længere
+        boolean changed = false;
+
+        if (softwareDTO.softwareName() != null && !softwareDTO.softwareName().equals(software.getSoftwareName())) {
             software.setSoftwareName(softwareDTO.softwareName());
+            changed = true;
         }
-        if (softwareDTO.version() != null) {
+        if (softwareDTO.version() != null && !softwareDTO.version().equals(software.getVersion())) {
             software.setVersion(softwareDTO.version());
+            changed = true;
         }
-        if (softwareDTO.vendor() != null) {
+        if (softwareDTO.vendor() != null && !softwareDTO.vendor().equals(software.getVendor())) {
             software.setVendor(softwareDTO.vendor());
+            changed = true;
         }
 
         Software updatedSoftware = softwareDAO.update(software);
+
+        //slet gamle findings.
+        if (changed) {
+            findingDAO.deleteBySoftware(softwareId, userId);
+        }
+
         SoftwareDTO updatedSoftwareDTO = softwareMapper.toDTO(updatedSoftware);
 
         ctx.status(HttpStatus.OK);

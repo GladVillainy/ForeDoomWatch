@@ -5,10 +5,7 @@ import entities.FindingStatus;
 import exceptions.DatabaseException;
 import exceptions.ValidationException;
 import io.javalin.http.HttpStatus;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.EntityManagerFactory;
-import jakarta.persistence.PersistenceException;
-import jakarta.persistence.TypedQuery;
+import jakarta.persistence.*;
 import org.hibernate.annotations.Type;
 import org.hibernate.annotations.processing.Find;
 
@@ -109,6 +106,36 @@ public class FindingDAO extends GenericDAO<Finding, Long> {
             }
         }
     }
+
+    /**
+     * Deletes all findings that belong to the given software.
+     * @param softwareId the given softwares id
+     * @param userId the users id (for check)
+     * @return an int of the amount of rows deleted
+     * @throws DatabaseException if something internal went wrong
+     * and rolls back if the connection is still open
+     */
+    public int deleteBySoftware(Long softwareId, Long userId) {
+        try (EntityManager entityManager = emf.createEntityManager()) {
+            entityManager.getTransaction().begin();
+            try {
+                String jpql = "DELETE FROM Finding f WHERE f.software.softwareId = :softwareId AND f.software.host.user.userId = :userId";
+                Query query = entityManager.createQuery(jpql);
+                query.setParameter("softwareId", softwareId);
+                query.setParameter("userId", userId);
+                int deleted = query.executeUpdate();
+                entityManager.getTransaction().commit();
+
+                return deleted;
+            } catch (PersistenceException e) {
+                if (entityManager.getTransaction().isActive()) {
+                    entityManager.getTransaction().rollback();
+                }
+                throw new DatabaseException("Deleting findings for software failed: ", e);
+            }
+        }
+    }
+
 
     /**
      * Translates the sort names accepted by the endpoint to the matching JPQL field.
