@@ -1,10 +1,12 @@
 package config;
 
+import com.fasterxml.jackson.databind.SerializationFeature;
 import exceptions.*;
 import io.javalin.Javalin;
 import io.javalin.config.JavalinConfig;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
+import io.javalin.json.JavalinJackson;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import routes.Routes;
@@ -28,7 +30,15 @@ public class ApplicationConfig {
     private void configuration(JavalinConfig config) {
         config.showJavalinBanner = false;
         config.router.contextPath = "/api";
+        config.jsonMapper(new JavalinJackson().updateMapper(mapper -> {
+            mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+        }));
         config.bundledPlugins.enableRouteOverview("/routes");
+        config.bundledPlugins.enableCors(cors -> {
+            cors.addRule(rule -> {
+                rule.allowHost("http://localhost:5173");
+            });
+        });
         config.router.apiBuilder(routes.getRoutes());
     }
 
