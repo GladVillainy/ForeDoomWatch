@@ -187,12 +187,10 @@ class GenericDAOTest {
         Boolean isDeleted = userDAO.delete(fetchedUser1.getUserId());
 
         //find user 1
-        ApiException exception = assertThrows(ApiException.class, () -> {
-            userDAO.read(user1.getUserId());
-        });
+        User deletedUser = userDAO.read(user1.getUserId());
 
         //Compare
-        assertThat(exception.getCode(), is(HttpStatus.NOT_FOUND));
+        assertThat(deletedUser, nullValue());
         assertThat(isDeleted, is(true));
 
     }
