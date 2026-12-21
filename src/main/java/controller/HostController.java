@@ -52,6 +52,9 @@ public class HostController implements IController {
         //getid og find host
         long id = getLongId(ctx);
         Host host = hostDAO.read(id);
+        if (host == null) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Host could not be found");
+        }
 
         ValidationException.validateOwnership(host, AuthUtil.getLoggedInUser(ctx, userDAO));
         //Lav om til dto
@@ -111,6 +114,9 @@ public class HostController implements IController {
     public void delete(Context ctx) {
         long id = getLongId(ctx);
         Host host = hostDAO.read(id);
+        if (host == null) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Host could not be found");
+        }
         ValidationException.validateOwnership(host, AuthUtil.getLoggedInUser(ctx, userDAO));
         hostDAO.delete(id);
 

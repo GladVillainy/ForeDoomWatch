@@ -132,6 +132,9 @@ public class FindingController {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "Something went wrong with the host id, please try again:" + e);
             }
             Host host = hostDAO.read(hostId);
+            if (host == null) {
+                throw new ApiException(HttpStatus.NOT_FOUND, "Host could not be found");
+            }
             ValidationException.validateOwnership(host, user);
         }
 

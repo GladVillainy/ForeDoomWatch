@@ -8,6 +8,7 @@ import dto.SoftwareDTO;
 import entities.Finding;
 import entities.Host;
 import entities.Software;
+import exceptions.ApiException;
 import exceptions.ValidationException;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
@@ -60,6 +61,9 @@ public class SoftwareController implements IController {
     public void getById(Context ctx) {
         long id = getLongId(ctx);
         Software software = softwareDAO.read(id);
+        if (software == null) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Software could not be found");
+        }
         ValidationException.validateOwnership(software, AuthUtil.getLoggedInUser(ctx, userDAO));
 
         SoftwareDTO softwareDTO = softwareMapper.toDTO(software);
@@ -143,6 +147,9 @@ public class SoftwareController implements IController {
     public void delete(Context ctx) {
         long id = getLongId(ctx);
         Software software = softwareDAO.read(id);
+        if (software == null) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Software could not be found");
+        }
         ValidationException.validateOwnership(software, AuthUtil.getLoggedInUser(ctx, userDAO));
 
         softwareDAO.delete(id);
